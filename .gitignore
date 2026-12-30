@@ -1,0 +1,10 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+frontend/uploads/
+frontend/runs/
+live-streaming/auto.key
+live-streaming/auto.crt
+live-streaming/mediamtx/
+visitor-counter/out/

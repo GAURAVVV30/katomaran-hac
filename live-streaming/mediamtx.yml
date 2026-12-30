@@ -1,0 +1,27 @@
+# Local MediaMTX configuration for YOLO-Katomaron live RTSP testing.
+# Serves RTSP on rtsp://127.0.0.1:8554/<path> and HTTP control API on http://127.0.0.1:9997
+
+logLevel: info
+logDestinations: [stdout]
+
+# Control API for stream health / active paths inspection
+api: yes
+apiAddress: 127.0.0.1:9997
+
+# RTSP server (TCP + UDP enabled; backend defaults to TCP for reliability)
+rtsp: yes
+rtspAddress: 127.0.0.1:8554
+rtspTransports: [tcp, udp]
+
+# Disable unused protocols to keep local footprint minimal and avoid port conflicts
+rtmp: no
+hls: no
+webrtc: no
+srt: no
+metrics: no
+pprof: no
+playback: no
+
+# Allow local publishers (FFmpeg) and readers (visitor-counter / OpenCV) on any path
+paths:
+  all_others:

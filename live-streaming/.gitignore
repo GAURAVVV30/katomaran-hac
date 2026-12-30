@@ -1,0 +1,4 @@
+mediamtx/
+*.log
+auto.key
+auto.crt
