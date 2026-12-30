@@ -9,8 +9,11 @@ api: yes
 apiAddress: 127.0.0.1:9997
 
 # RTSP server (TCP + UDP enabled; backend defaults to TCP for reliability)
+# Keep UDP RTP/RTCP off 8000/8001 so MediaMTX never collides with the frontend dashboard port.
 rtsp: yes
 rtspAddress: 127.0.0.1:8554
+rtpAddress: 127.0.0.1:8002
+rtcpAddress: 127.0.0.1:8003
 rtspTransports: [tcp, udp]
 
 # Disable unused protocols to keep local footprint minimal and avoid port conflicts
@@ -18,6 +21,7 @@ rtmp: no
 hls: no
 webrtc: no
 srt: no
+moq: no
 metrics: no
 pprof: no
 playback: no

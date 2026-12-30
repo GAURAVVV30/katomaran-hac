@@ -35,7 +35,7 @@ Run **one command** from `YOLO-Katomaron/` on **both Windows and Linux**:
 python start.py
 ```
 
-`start.py` is stdlib-only and orchestrates the full project automatically: checks/creates `visitor-counter/.venv` (preferring Python 3.11/3.12), installs pinned dependencies if missing, downloads missing ONNX models, detects an already-running MediaMTX instance (or starts the RTSP/TCP fallback via `frontend/server.py`), waits for health checks, and opens the browser.
+`start.py` is stdlib-only and orchestrates the full project automatically: checks/creates `visitor-counter/.venv` (preferring Python 3.11/3.12), installs pinned dependencies if missing, downloads missing ONNX models, detects native MediaMTX (`external-mediamtx` on `:9997`, bundled `live-streaming/mediamtx/mediamtx[.exe]`, or `mediamtx` on `PATH`; falls back to `rtsp_server.py` if unavailable), starts `frontend/server.py`, waits for health checks, and opens the browser.
 
 *(If `python` is not aliased on your Linux distribution, use `python3 start.py`.)*
 

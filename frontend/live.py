@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import threading
@@ -19,9 +20,18 @@ import psutil
 FRONTEND_DIR = Path(__file__).resolve().parent
 PROJECT_ROOT = FRONTEND_DIR.parent
 LIVE_DIR = PROJECT_ROOT / "live-streaming"
-MEDIAMTX_EXE = LIVE_DIR / "mediamtx" / "mediamtx.exe"
+MEDIAMTX_BIN_NAME = "mediamtx.exe" if os.name == "nt" else "mediamtx"
+MEDIAMTX_EXE = LIVE_DIR / "mediamtx" / MEDIAMTX_BIN_NAME
 MEDIAMTX_CFG = LIVE_DIR / "mediamtx.yml"
 FALLBACK_BROKER = LIVE_DIR / "rtsp_server.py"
+
+
+def find_mediamtx_binary() -> Path | None:
+    """Return the native MediaMTX binary (bundled live-streaming/mediamtx/ first, then PATH)."""
+    if MEDIAMTX_EXE.is_file():
+        return MEDIAMTX_EXE
+    on_path = shutil.which("mediamtx")
+    return Path(on_path) if on_path else None
 
 RTSP_URL_RE = re.compile(r"^rtsps?://[^\s/]+(?::\d+)?(?:/[^\s]*)?$", re.IGNORECASE)
 STREAM_NAME_RE = re.compile(r"^[A-Za-z0-9._-]{1,48}$")
@@ -173,11 +183,12 @@ class LiveStreamManager:
             if self._broker_proc is not None and self._broker_proc.poll() is not None:
                 self._broker_proc = None
                 self._broker_backend = None
-            # Prefer real MediaMTX binary when present and allowed by OS policy.
-            if not self._mediamtx_blocked and MEDIAMTX_EXE.is_file() and MEDIAMTX_CFG.is_file():
+            # Prefer native MediaMTX binary (bundled or on PATH) when present and allowed by OS policy.
+            mtx_bin = None if self._mediamtx_blocked else find_mediamtx_binary()
+            if mtx_bin is not None and MEDIAMTX_CFG.is_file():
                 try:
                     proc = subprocess.Popen(
-                        [str(MEDIAMTX_EXE), str(MEDIAMTX_CFG)],
+                        [str(mtx_bin), str(MEDIAMTX_CFG)],
                         cwd=str(LIVE_DIR),
                         stdout=subprocess.DEVNULL,
                         stderr=subprocess.DEVNULL,

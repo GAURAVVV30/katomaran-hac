@@ -209,6 +209,17 @@ def test_live_manager_detects_external_mediamtx_without_spawning(monkeypatch):
     assert spawned == [], "Must not spawn fallback broker when external MediaMTX is reachable"
 
 
+def test_find_mediamtx_binary_falls_back_to_path(monkeypatch, tmp_path: Path):
+    import live as live_mod
+
+    fake_bin = tmp_path / "mediamtx"
+    fake_bin.write_text("", encoding="utf-8")
+    monkeypatch.setattr(live_mod, "MEDIAMTX_EXE", tmp_path / "missing_bundled_mediamtx")
+    monkeypatch.setattr(live_mod.shutil, "which", lambda name: str(fake_bin) if name == "mediamtx" else None)
+
+    assert live_mod.find_mediamtx_binary() == fake_bin
+
+
 def test_live_manager_recovers_from_dead_broker_proc(monkeypatch):
     import live as live_mod
 

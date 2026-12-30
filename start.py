@@ -18,6 +18,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import shutil
 import signal
 import subprocess
 import sys
@@ -134,6 +135,18 @@ def wait_for_health(host: str, port: int, proc: subprocess.Popen, timeout_s: flo
     return None, None
 
 
+def detect_mediamtx() -> tuple[str, Path | None]:
+    """Detect native MediaMTX binary (bundled live-streaming/mediamtx/ first, then PATH)."""
+    bin_name = "mediamtx.exe" if os.name == "nt" else "mediamtx"
+    bundled = LIVE_DIR / "mediamtx" / bin_name
+    if bundled.is_file():
+        return "bundled", bundled
+    on_path = shutil.which("mediamtx")
+    if on_path:
+        return "path", Path(on_path)
+    return "missing", None
+
+
 def run_check() -> int:
     print("[launcher] Environment check (no services started)")
     print(f"  Root dir     : {ROOT_DIR}")
@@ -146,6 +159,11 @@ def run_check() -> int:
         print(f"  Entry point  : {entry.relative_to(ROOT_DIR)} ({'OK' if entry.is_file() else 'MISSING'})")
     miss = missing_models()
     print(f"  Models       : {'OK' if not miss else 'MISSING ' + ', '.join(miss)}")
+    mtx_src, mtx_path = detect_mediamtx()
+    if mtx_path is not None:
+        print(f"  MediaMTX     : FOUND ({mtx_src}: {mtx_path})")
+    else:
+        print("  MediaMTX     : not found (will fall back to rtsp_server.py)")
     ext_broker = http_get_json("http://127.0.0.1:9997/v3/paths/list", timeout_s=0.6)
     print(f"  RTSP API :9997 : {'RUNNING (external or active)' if ext_broker is not None else 'not running (auto-started on launch)'}")
     all_ok = venv_ok and deps_ok and not miss and all(
@@ -270,7 +288,13 @@ def main(argv: list[str] | None = None) -> int:
 
     ext_broker = http_get_json("http://127.0.0.1:9997/v3/paths/list", timeout_s=0.6)
     if ext_broker is not None:
-        print("[launcher] Detected existing RTSP broker API on http://127.0.0.1:9997 (reusing it).")
+        print("[launcher] Detected running MediaMTX / RTSP API on http://127.0.0.1:9997 (reusing it).")
+    else:
+        mtx_src, mtx_path = detect_mediamtx()
+        if mtx_path is not None:
+            print(f"[launcher] Detected native MediaMTX ({mtx_src}: {mtx_path}); starting via dashboard.")
+        else:
+            print("[launcher] Native MediaMTX not found; dashboard will start built-in RTSP/TCP fallback.")
 
     print(f"[launcher] Starting YOLO-Katomaran stack at {url} ...")
     proc = subprocess.Popen(
