@@ -27,9 +27,83 @@ flowchart LR
 
 ---
 
-## Quick Start (Universal Startup Command)
+## Quick Start — Verified Fedora Live Webcam RTSP Workflow (3 Terminals)
 
-Run **one command** from `YOLO-Katomaron/` on **both Windows and Linux**:
+This is the verified startup procedure for live webcam monitoring on Fedora Linux. **Keep all three terminals open and running** in the order shown below during live monitoring. `python start.py` does **not** start the FFmpeg webcam publisher automatically.
+
+### Prerequisites
+
+- Fedora / Linux environment.
+- FFmpeg installed with V4L2 input support (`-f v4l2`) and the `libopenh264` encoder.
+- Webcam available and accessible at `/dev/video0` *(note: the device path may differ on another machine, e.g., `/dev/video1` or `/dev/video2`; verify permissions and check available devices before running)*.
+- Project Python dependencies and ONNX model files installed (see [Installation & Dependencies](#installation--dependencies) and [Model Setup & Licensing](#model-setup--licensing)).
+
+### Startup Order
+
+#### Terminal 1 — MediaMTX RTSP Server
+
+Starts the MediaMTX RTSP broker using `live-streaming/mediamtx.yml` (RTSP on `:8554`, HTTP control API on `:9997`, RTP/RTCP UDP on `:8002`/`:8003`).
+
+```bash
+cd ~/Downloads/v2/YOLO-Katomaran
+./live-streaming/mediamtx/mediamtx live-streaming/mediamtx.yml
+```
+
+#### Terminal 2 — FFmpeg Webcam Publisher
+
+Captures `/dev/video0` at `1280x720` (`8 fps`), encodes the video as H.264 using `libopenh264` (`yuv420p`, `1000k`, GOP `16`), and publishes it over RTSP/TCP to `rtsp://127.0.0.1:8554/live`.
+
+```bash
+cd ~/Downloads/v2/YOLO-Katomaran
+ffmpeg -f v4l2 \
+  -framerate 8 \
+  -video_size 1280x720 \
+  -i /dev/video0 \
+  -an \
+  -c:v libopenh264 \
+  -pix_fmt yuv420p \
+  -b:v 1000k \
+  -g 16 \
+  -f rtsp \
+  -rtsp_transport tcp \
+  rtsp://127.0.0.1:8554/live
+```
+
+#### Terminal 3 — Application and Dashboard
+
+Starts the web application and dashboard, which detects the running MediaMTX API on `:9997` and consumes `rtsp://127.0.0.1:8554/live` when live monitoring is selected. *(Note: this command does not launch the FFmpeg webcam publisher automatically.)*
+
+```bash
+cd ~/Downloads/v2/YOLO-Katomaran
+python start.py
+```
+
+### Service Endpoints & Stream Verification
+
+- **Dashboard:** http://127.0.0.1:8000
+- **RTSP stream:** `rtsp://127.0.0.1:8554/live`
+- **MediaMTX API:** http://127.0.0.1:9997/v3/paths/list
+
+Verify that the live stream is published and active:
+
+```bash
+curl -s http://127.0.0.1:9997/v3/paths/list
+```
+
+Expected result: the `live` path appears in `items` with `"available": true` and `"online": true`.
+
+### Shutdown
+
+Stop each running service using `Ctrl+C` in its respective terminal:
+1. Terminal 2 — FFmpeg webcam publisher.
+2. Terminal 3 — Application and dashboard (`start.py`).
+3. Terminal 1 — MediaMTX RTSP server.
+
+---
+
+## Quick Start (Universal Startup Command — Video Files & Dashboard)
+
+For video file processing, testing, or starting the dashboard with `start.py` from `YOLO-Katomaron/` on **both Windows and Linux** *(for live webcam streaming on Fedora, use the three-terminal workflow above so FFmpeg publishes `/dev/video0` to MediaMTX)*:
 
 ```bash
 python start.py
@@ -264,6 +338,27 @@ ffmpeg -re -stream_loop -1 -i "path/to/video.mp4" -c:v copy -an -f rtsp -rtsp_tr
 
 Then run the CLI (`--source rtsp://127.0.0.1:8554/live`) or click **Use Live RTSP** in the frontend.
 
+### Troubleshooting
+
+Run these checks when diagnosing port conflicts or RTSP stream issues:
+
+```bash
+sudo ss -lunp | grep -E ':8000|:8002|:8003'
+sudo ss -ltnp | grep -E ':8000|:8554|:9997'
+curl -s http://127.0.0.1:9997/v3/paths/list
+```
+
+**Port reference:**
+- **`8554` (TCP):** MediaMTX RTSP server.
+- **`9997` (TCP):** MediaMTX HTTP control API.
+- **`8000` (TCP):** Frontend dashboard (`frontend/server.py`).
+- **`8002` / `8003` (UDP):** Configured MediaMTX RTP / RTCP ports (kept off `8000`/`8001` to avoid colliding with the dashboard).
+
+**Common symptoms:**
+- **Empty `items` array** from `/v3/paths/list`: no publisher is currently publishing to the configured RTSP path (verify Terminal 2 is running without errors).
+- **`404` for `/live`**: the `live` path is not currently available/published in MediaMTX (confirm the FFmpeg publisher targets `rtsp://127.0.0.1:8554/live`).
+- **Path is `online: true` but no frames are received**: check the FFmpeg publisher output and verify H.264 decoding (`libopenh264`, `-pix_fmt yuv420p`, `-rtsp_transport tcp`) and `/dev/video0` access.
+
 ---
 
 ## Configuration Reference (`visitor-counter/config.json`)
@@ -385,9 +480,9 @@ Verified sample outputs (passing `eval.py` `check_output()` with zero discrepanc
 
 ---
 
-## Demo Video
+## Hackathon Demonstration Video
 
-- **Demo video**: `[Add demo video link here]`
+[Watch the Project Demonstration](https://drive.google.com/drive/folders/1G75RLX3KDI1ouPNw0SforBkos980u_US?usp=sharing)
 
 ---
 
